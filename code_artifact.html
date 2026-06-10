@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>星際霓虹戰機 - Neon Fighter Extreme</title>
+    <!-- Tailwind CSS 引入 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts 引入 (科技感與粗體中文字體) -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+            background-color: #030014;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 極致霓虹發光特效 */
+        .neon-text-pink {
+            text-shadow: 0 0 5px #ff007f, 0 0 15px #ff007f, 0 0 30px #ff007f;
+        }
+        .neon-text-blue {
+            text-shadow: 0 0 5px #00f0ff, 0 0 15px #00f0ff, 0 0 30px #00f0ff;
+        }
+        .neon-text-gold {
+            text-shadow: 0 0 5px #eab308, 0 0 15px #eab308;
+        }
+        .neon-border-blue {
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.4), inset 0 0 15px rgba(0, 240, 255, 0.2);
+            border: 2px solid #00f0ff;
+        }
+        .neon-border-pink {
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.4), inset 0 0 15px rgba(255, 0, 127, 0.2);
+            border: 2px solid #ff007f;
+        }
+        .neon-border-gold {
+            box-shadow: 0 0 12px rgba(234, 179, 8, 0.4);
+            border: 2px solid #eab308;
+        }
+        /* 玻璃擬態背景 */
+        .glass-panel {
+            background: rgba(10, 10, 24, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        /* 隱藏滾動條 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen text-white select-none">
+
+    <!-- 遊戲主容器 (鎖定比例與高畫質視口) -->
+    <div class="relative w-full max-w-md h-[100vh] sm:h-[95vh] sm:max-h-[850px] bg-black sm:rounded-3xl sm:border-2 border-slate-900 overflow-hidden shadow-[0_0_50px_rgba(0,240,255,0.15)] flex flex-col justify-between">
+        
+        <!-- 背景裝飾：超時空霓虹網格 (動態錯覺) -->
+        <div class="absolute inset-0 pointer-events-none opacity-25 bg-[linear-gradient(to_right,#00f0ff_1px,transparent_1px),linear-gradient(to_bottom,#00f0ff_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] z-0"></div>
+
+        <!-- 遊戲畫布 (高解析度渲染) -->
+        <canvas id="gameCanvas" class="absolute inset-0 w-full h-full block z-0"></canvas>
+
+        <!-- 受擊紅光閃爍覆蓋層 -->
+        <div id="damageFlash" class="absolute inset-0 bg-red-600/30 pointer-events-none opacity-0 transition-opacity duration-75 z-10"></div>
+
+        <!-- ==================== UI 介面層 ==================== -->
+
+        <!-- 頂部 HUD (遊戲進行中顯示) -->
+        <div id="hud" class="absolute top-0 left-0 right-0 p-4 flex justify-between items-start z-10 pointer-events-none transition-opacity duration-300 opacity-0">
+            <!-- 護盾與生命值條 -->
+            <div class="flex flex-col gap-1.5 w-1/2">
+                <!-- HP 條 -->
+                <div class="flex flex-col gap-0.5">
+                    <div class="flex justify-between text-[10px] font-black tracking-wider text-cyan-400">
+                        <span>ARMOR (HP)</span>
+                        <span id="hpText">100/100</span>
+                    </div>
+                    <div class="w-full bg-slate-950 h-2 rounded-full border border-cyan-500/20 overflow-hidden shadow-[0_0_5px_rgba(6,182,212,0.15)]">
+                        <div id="hpBar" class="bg-gradient-to-r from-cyan-400 to-blue-500 h-full transition-all duration-100" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <!-- 護盾 條 -->
+                <div id="hudShieldContainer" class="flex flex-col gap-0.5 opacity-0 transition-opacity duration-300">
+                    <div class="flex justify-between text-[10px] font-black tracking-wider text-green-400">
+                        <span>SHIELD (護盾)</span>
+                        <span id="shieldText">0/0</span>
+                    </div>
+                    <div class="w-full bg-slate-950 h-1.5 rounded-full border border-green-500/20 overflow-hidden shadow-[0_0_5px_rgba(34,197,94,0.15)]">
+                        <div id="shieldBar" class="bg-gradient-to-r from-green-400 to-emerald-500 h-full transition-all duration-100" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 頂部按鈕與分數 -->
+            <div class="flex flex-col items-end gap-1">
+                <div class="pointer-events-auto">
+                    <button id="pauseIconBtn" class="p-1.5 bg-slate-900/80 border border-slate-800 rounded-lg text-slate-400 hover:text-cyan-400 active:scale-95 transition-all">
+                        <!-- 暫停 SVG 圖標 -->
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </button>
+                </div>
+                <div class="text-right">
+                    <div class="text-[9px] tracking-widest text-slate-400 font-bold">SCORE</div>
+                    <div id="scoreVal" class="text-2xl font-black text-pink-500 neon-text-pink leading-none">0</div>
+                    <div class="text-[10px] text-yellow-400 mt-1 flex items-center justify-end gap-1 font-bold">
+                        <svg class="w-3.5 h-3.5 fill-current text-yellow-500" viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z"/></svg>
+                        <span id="crystalVal" class="neon-text-gold">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. 開始選單畫面 -->
+        <div id="startMenu" class="absolute inset-0 flex flex-col justify-between items-center z-20 bg-slate-950/90 p-6 text-center transition-all duration-300">
+            <!-- 裝飾頂欄 -->
+            <div class="w-full flex justify-between items-center text-[10px] tracking-widest text-cyan-500/60 font-mono">
+                <span>SYSTEM STATUS: ONLINE</span>
+                <span>VER 2.5 EX</span>
+            </div>
+
+            <div class="my-auto space-y-6 w-full">
+                <div>
+                    <h1 class="text-4xl sm:text-5xl font-black tracking-widest mb-1 text-pink-500 neon-text-pink">星際霓虹戰機</h1>
+                    <p class="text-cyan-400 text-xs tracking-[0.25em] font-black neon-text-blue">NEON FIGHTER • EXTREME</p>
+                </div>
+                
+                <!-- 射擊模式選擇切換器 -->
+                <div class="max-w-xs mx-auto glass-panel p-2.5 rounded-xl border border-cyan-500/20 flex justify-between items-center">
+                    <span class="text-xs text-slate-300 font-bold tracking-wider">射擊模式選擇</span>
+                    <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        <button id="modeAutoBtn" class="px-3 py-1 text-xs font-black rounded-md transition-all bg-cyan-500 text-black">
+                            自動
+                        </button>
+                        <button id="modeManualBtn" class="px-3 py-1 text-xs font-black rounded-md transition-all text-slate-400">
+                            手動 (發射鍵)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="w-full max-w-xs mx-auto space-y-3.5">
+                    <button id="startBtn" class="w-full py-4 bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 font-bold tracking-widest rounded-xl neon-border-blue transition-all transform active:scale-95 text-lg">
+                        進入戰役 (START)
+                    </button>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="openShopBtn" class="py-3 bg-pink-500/10 hover:bg-pink-500/25 text-pink-300 text-sm font-bold tracking-wider rounded-xl border border-pink-500/30 transition-all transform active:scale-95 flex justify-center items-center gap-1.5 shadow-[0_0_10px_rgba(236,72,153,0.05)]">
+                            <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                            戰機整備室
+                        </button>
+                        <button id="openGuideBtn" class="py-3 bg-yellow-500/10 hover:bg-yellow-500/25 text-yellow-300 text-sm font-bold tracking-wider rounded-xl border border-yellow-500/30 transition-all transform active:scale-95 flex justify-center items-center gap-1.5 shadow-[0_0_10px_rgba(234,179,8,0.05)]">
+                            <svg class="w-4 h-4 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            遊戲說明書
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部簡易備註 -->
+            <div class="text-slate-500 text-[10px] tracking-widest font-mono">
+                © 2026 GEMINI NEON ARCADE
+            </div>
+        </div>
+
+        <!-- 1.5 遊戲說明 / 戰術指南 (彈出面板) -->
+        <div id="guideMenu" class="absolute inset-0 z-30 bg-slate-950/95 p-6 flex flex-col justify-between transition-all duration-300 translate-y-full opacity-0 pointer-events-none">
+            <div class="flex-1 overflow-y-auto pr-1 space-y-5">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                    <div>
+                        <h2 class="text-2xl font-black text-yellow-400 neon-text-gold">極光戰術指南</h2>
+                        <p class="text-[10px] text-slate-400 font-mono">NEON PILOT TACTICAL DOSSIER</p>
+                    </div>
+                    <button id="closeGuideBtn" class="text-slate-400 hover:text-white p-1">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 戰役背景 -->
+                <div class="space-y-1.5">
+                    <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></span> 故事背景
+                    </h3>
+                    <p class="text-xs text-slate-300 leading-relaxed pl-2.5">
+                        在西元 2088 年的「霓虹星區」，未知外星勢力正企圖吞噬量子核心。你作為王牌飛行員，駕駛唯一配備量子武裝的「極光霓虹戰機」，必須在漫天彈雨中殺出一條血路！
+                    </p>
+                </div>
+
+                <!-- 戰機操作 -->
+                <div class="space-y-2">
+                    <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></span> 戰術操作說明
+                    </h3>
+                    <div class="grid grid-cols-2 gap-2 pl-2.5">
+                        <div class="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800/80">
+                            <div class="text-xs font-bold text-slate-200">移動控制</div>
+                            <p class="text-[10px] text-slate-400 mt-1">
+                                📱 手機：手指按住螢幕任何位置滑動，戰機會平滑追隨。<br>
+                                💻 電腦：拖曳滑鼠，或使用鍵盤 <span class="text-cyan-400">WASD</span> / <span class="text-cyan-400">方向鍵</span> 平移。
+                            </p>
+                        </div>
+                        <div class="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800/80">
+                            <div class="text-xs font-bold text-slate-200">射擊模式</div>
+                            <p class="text-[10px] text-slate-400 mt-1">
+                                🤖 自動：戰機以最高頻率自動發射。<br>
+                                🎮 手動：手機按住右下角 <span class="text-pink-400 font-bold">FIRE 鍵</span> 發射，電腦按住 <span class="text-cyan-400 font-bold">Space鍵</span> 或 <span class="text-cyan-400 font-bold">滑鼠左鍵</span> 射擊。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 威脅圖鑑 -->
+                <div class="space-y-2">
+                    <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></span> 敵軍極光威脅威脅圖鑑
+                    </h3>
+                    <div class="space-y-1.5 pl-2.5 text-[11px]">
+                        <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded border-l-2 border-pink-500">
+                            <span class="text-pink-400 font-bold">普通斥候 (Scout)</span>
+                            <span class="text-slate-400">難度：★☆☆ (漏掉此怪會扣 5 點生命)</span>
+                        </div>
+                        <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded border-l-2 border-orange-400">
+                            <span class="text-orange-400 font-bold">自爆疾風 (Kamikaze)</span>
+                            <span class="text-slate-400">難度：★★☆ (速度極快直衝玩家)</span>
+                        </div>
+                        <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded border-l-2 border-purple-500">
+                            <span class="text-purple-400 font-bold">重裝護衛 (Tank)</span>
+                            <span class="text-slate-400">難度：★★★ (厚重血量，極需集中火力)</span>
+                        </div>
+                        <div class="flex justify-between items-center bg-slate-900/40 p-2 rounded border-l-2 border-red-500">
+                            <span class="text-red-500 font-bold">量子領主 (BOSS)</span>
+                            <span class="text-slate-400">難度：★★★★★ (每500分降臨，帶有可怕散射彈幕)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 戰術升級 -->
+                <div class="space-y-1.5 text-xs text-slate-300">
+                    <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></span> 戰術建議
+                    </h3>
+                    <ul class="list-disc pl-5 space-y-1 leading-relaxed">
+                        <li>擊殺敵軍掉落的黃色黃金鑽石為「霓虹碎片」，具有電磁吸引力，當戰機靠近時會被自動吸入。</li>
+                        <li>強烈建議優先於整備室升級<span class="text-pink-400 font-bold">主砲威力</span>，升至 LV.2 享有雙倍彈藥，LV.4 則能解鎖極度爆裂的「三向放射散射射擊」！</li>
+                    </ul>
+                </div>
+            </div>
+
+            <button id="guideBackBtn" class="w-full py-3.5 bg-slate-850 hover:bg-slate-800 text-white font-bold tracking-widest rounded-xl transition-all border border-slate-800 active:scale-95 text-sm mt-4">
+                我了解了，返回整備
+            </button>
+        </div>
+
+        <!-- 2. 商店 / 升級選單 -->
+        <div id="shopMenu" class="absolute inset-0 z-30 bg-slate-950/95 p-6 flex flex-col justify-between transition-all duration-300 translate-y-full opacity-0">
+            <div>
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h2 class="text-2xl font-black text-pink-500 neon-text-pink">戰機整備中心</h2>
+                        <p class="text-[10px] text-slate-400 tracking-wider">UPGRADE STATION</p>
+                    </div>
+                    <div class="bg-yellow-500/10 px-3.5 py-1.5 rounded-xl border border-yellow-500/30 flex items-center gap-1.5 shadow-[0_0_10px_rgba(234,179,8,0.1)]">
+                        <svg class="w-4 h-4 text-yellow-400 fill-current" viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z"/></svg>
+                        <span id="shopCrystalCount" class="font-black text-yellow-400 text-sm">0</span>
+                    </div>
+                </div>
+
+                <!-- 升級項目列表 -->
+                <div class="space-y-4 overflow-y-auto max-h-[50vh] pr-1">
+                    <!-- 項目 1: 火力發發射速度 -->
+                    <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 flex justify-between items-center transition-all hover:border-slate-700">
+                        <div class="flex-1 pr-2">
+                            <div class="font-bold text-sm text-cyan-400">雷射射速 (<span id="upg_fireRate_lvl">LV.1</span>)</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">大幅提升彈藥量子發射頻率</div>
+                        </div>
+                        <button onclick="buyUpgrade('fireRate')" id="btn_upg_fireRate" class="px-3 py-2 bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 text-xs font-bold rounded-lg border border-cyan-500/40 transition-all flex flex-col items-center w-24">
+                            <span>升級</span>
+                            <span class="text-yellow-400 text-[10px] font-mono mt-0.5" id="cost_fireRate">★ 50</span>
+                        </button>
+                    </div>
+
+                    <!-- 項目 2: 彈藥威力 -->
+                    <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 flex justify-between items-center transition-all hover:border-slate-700">
+                        <div class="flex-1 pr-2">
+                            <div class="font-bold text-sm text-pink-400">主砲威力 (<span id="upg_damage_lvl">LV.1</span>)</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">提升雷射傷害，LV.2 雙向、LV.4 三向</div>
+                        </div>
+                        <button onclick="buyUpgrade('damage')" id="btn_upg_damage" class="px-3 py-2 bg-pink-600/20 hover:bg-pink-600/40 text-pink-300 text-xs font-bold rounded-lg border border-pink-500/40 transition-all flex flex-col items-center w-24">
+                            <span>升級</span>
+                            <span class="text-yellow-400 text-[10px] font-mono mt-0.5" id="cost_damage">★ 60</span>
+                        </button>
+                    </div>
+
+                    <!-- 項目 3: 能量護盾 -->
+                    <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 flex justify-between items-center transition-all hover:border-slate-700">
+                        <div class="flex-1 pr-2">
+                            <div class="font-bold text-sm text-green-400">防護力場 (<span id="upg_shield_lvl">LV.0</span>)</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">出擊時獲得可吸收衝擊傷害的能量罩</div>
+                        </div>
+                        <button onclick="buyUpgrade('shield')" id="btn_upg_shield" class="px-3 py-2 bg-green-600/20 hover:bg-green-600/40 text-green-300 text-xs font-bold rounded-lg border border-green-500/40 transition-all flex flex-col items-center w-24">
+                            <span>升級</span>
+                            <span class="text-yellow-400 text-[10px] font-mono mt-0.5" id="cost_shield">★ 80</span>
+                        </button>
+                    </div>
+
+                    <!-- 項目 4: 戰機血量上限 -->
+                    <div class="bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80 flex justify-between items-center transition-all hover:border-slate-700">
+                        <div class="flex-1 pr-2">
+                            <div class="font-bold text-sm text-purple-400">結構強化 (<span id="upg_maxHp_lvl">LV.1</span>)</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">使用合金提升最大裝甲防護 (HP)</div>
+                        </div>
+                        <button onclick="buyUpgrade('maxHp')" id="btn_upg_maxHp" class="px-3 py-2 bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 text-xs font-bold rounded-lg border border-purple-500/40 transition-all flex flex-col items-center w-24">
+                            <span>升級</span>
+                            <span class="text-yellow-400 text-[10px] font-mono mt-0.5" id="cost_maxHp">★ 40</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 返回按鈕 -->
+            <button id="closeShopBtn" class="w-full py-4 mt-6 bg-slate-900 hover:bg-slate-850 text-white font-bold tracking-widest rounded-xl transition-all border border-slate-800 active:scale-95 text-sm shadow-[0_0_15px_rgba(255,255,255,0.02)]">
+                返回主選單 (BACK)
+            </button>
+        </div>
+
+        <!-- 3. 遊戲結束畫面 -->
+        <div id="gameOverMenu" class="absolute inset-0 z-20 bg-black/95 p-6 flex flex-col justify-center items-center text-center transition-all duration-300 scale-95 opacity-0 pointer-events-none">
+            <h2 class="text-4xl font-black text-red-500 neon-text-pink mb-1">戰機被摧毀</h2>
+            <p class="text-slate-500 text-xs tracking-widest mb-6">QUANTUM SHIP DESTROYED</p>
+
+            <div class="glass-panel border border-slate-800/80 rounded-2xl p-6 w-full max-w-xs mb-8 space-y-4 shadow-[0_0_20px_rgba(239,68,68,0.05)]">
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 text-xs font-bold">本次戰役得分：</span>
+                    <span id="finalScore" class="font-black text-xl text-pink-500 neon-text-pink">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 text-xs font-bold">採掘霓虹碎片：</span>
+                    <span id="earnedCrystals" class="font-black text-yellow-400 flex items-center gap-1">
+                        <svg class="w-4 h-4 fill-current text-yellow-500" viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z"/></svg>
+                        +0
+                    </span>
+                </div>
+                <div class="border-t border-slate-800/60 pt-3.5 flex justify-between items-center">
+                    <span class="text-slate-500 text-xs font-bold">目前累計碎片：</span>
+                    <span id="totalCrystals" class="text-yellow-500 font-black text-base neon-text-gold">0</span>
+                </div>
+            </div>
+
+            <div class="w-full max-w-xs space-y-3.5">
+                <button id="restartBtn" class="w-full py-4 bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 font-bold tracking-widest rounded-xl neon-border-blue transition-all transform active:scale-95 text-base">
+                    再次出擊 (REDEPLOY)
+                </button>
+                <button id="shopFromOverBtn" class="w-full py-3 bg-pink-500/15 hover:bg-pink-500/30 text-pink-300 font-bold tracking-wider rounded-xl border border-pink-500/30 transition-all transform active:scale-95 flex justify-center items-center gap-2 text-sm shadow-[0_0_15px_rgba(236,72,153,0.05)]">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                    前往戰機整備中心
+                </button>
+            </div>
+        </div>
+
+        <!-- 4. 暫停提示與畫面遮罩 -->
+        <div id="pauseOverlay" class="absolute inset-0 z-15 bg-black/75 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-300">
+            <div class="text-center glass-panel p-6 rounded-2xl border border-cyan-500/30 shadow-[0_0_20px_rgba(0,240,255,0.1)]">
+                <div class="text-2xl font-black text-cyan-400 neon-text-blue animate-pulse">量子系統暫停</div>
+                <p class="text-xs text-slate-400 mt-2">按 <span class="text-pink-400 font-bold">P</span> 鍵 或點擊此畫面恢復戰鬥</p>
+                <button id="resumeBtn" class="mt-4 px-5 py-2.5 bg-cyan-500 text-black text-xs font-black rounded-lg active:scale-95 transition-transform pointer-events-auto shadow-[0_0_10px_rgba(6,182,212,0.5)]">
+                    恢復戰鬥 (RESUME)
+                </button>
+            </div>
+        </div>
+
+        <!-- 5. 手動模式 - 螢幕虛擬發射鍵 (預設在手動模式下顯示) -->
+        <div id="shootBtnContainer" class="absolute bottom-6 right-6 z-10 pointer-events-auto transition-opacity duration-300 opacity-0 scale-75 select-none hidden">
+            <button id="mobileShootBtn" class="w-20 h-20 bg-gradient-to-br from-pink-500/30 to-pink-600/10 active:from-pink-500/50 active:to-pink-600/30 text-pink-300 border-4 border-pink-500 rounded-full font-black text-base shadow-[0_0_20px_rgba(239,68,68,0.4),inset_0_0_10px_rgba(239,68,68,0.2)] active:scale-90 transition-all flex items-center justify-center tracking-wider">
+                FIRE
+            </button>
+        </div>
+
+        <!-- 底部動態提示 (僅在移動端手動模式下貼心提醒) -->
+        <div id="touchPrompt" class="absolute bottom-4 left-0 right-0 text-center pointer-events-none z-10 sm:hidden">
+            <span class="text-[9px] text-slate-500 bg-slate-950/50 px-2.5 py-1 rounded-full border border-slate-900">
+                拖曳任意處移動戰機
+            </span>
+        </div>
+
+    </div>
+
+    <!-- ==================== 遊戲核心 JavaScript 邏輯 ==================== -->
+    <script>
+        // --- 1. 初始化環境與全域變數 ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI 元素
+        const startMenu = document.getElementById('startMenu');
+        const shopMenu = document.getElementById('shopMenu');
+        const guideMenu = document.getElementById('guideMenu');
+        const gameOverMenu = document.getElementById('gameOverMenu');
+        const pauseOverlay = document.getElementById('pauseOverlay');
+        const hud = document.getElementById('hud');
+        const hudShieldContainer = document.getElementById('hudShieldContainer');
+        const damageFlash = document.getElementById('damageFlash');
+        const shootBtnContainer = document.getElementById('shootBtnContainer');
+        const mobileShootBtn = document.getElementById('mobileShootBtn');
+
+        const modeAutoBtn = document.getElementById('modeAutoBtn');
+        const modeManualBtn = document.getElementById('modeManualBtn');
+        
+        const startBtn = document.getElementById('startBtn');
+        const openShopBtn = document.getElementById('openShopBtn');
+        const closeShopBtn = document.getElementById('closeShopBtn');
+        const openGuideBtn = document.getElementById('openGuideBtn');
+        const closeGuideBtn = document.getElementById('closeGuideBtn');
+        const guideBackBtn = document.getElementById('guideBackBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const shopFromOverBtn = document.getElementById('shopFromOverBtn');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const pauseIconBtn = document.getElementById('pauseIconBtn');
+
+        const hpText = document.getElementById('hpText');
+        const hpBar = document.getElementById('hpBar');
+        const shieldText = document.getElementById('shieldText');
+        const shieldBar = document.getElementById('shieldBar');
+        const scoreVal = document.getElementById('scoreVal');
+        const crystalVal = document.getElementById('crystalVal');
+        const shopCrystalCount = document.getElementById('shopCrystalCount');
+        
+        const finalScore = document.getElementById('finalScore');
+        const earnedCrystals = document.getElementById('earnedCrystals');
+        const totalCrystals = document.getElementById('totalCrystals');
+
+        // 遊戲狀態控制
+        let isPlaying = false;
+        let isPaused = false;
+        let isPressingShoot = false; // 是否按下發射鍵
+        let isManualShoot = false;   // 是否選擇手動發射
+        let animationFrameId = null;
+        let nebulaTime = 0;          // 動態星雲時間變量
+
+        // 遊戲核心數據
+        let score = 0;
+        let crystalsCollectedThisRun = 0;
+        
+        // 存檔數據 (本地內存儲存)
+        let playerStats = {
+            totalCrystals: 0,
+            upgrades: {
+                fireRate: 1, // 影響射擊間隔
+                damage: 1,   // 影響每發雷射傷害與多軌道
+                shield: 0,   // 初始防護罩強度
+                maxHp: 1     // 影響血量上限
+            }
+        };
+
+        // 讀取存檔
+        function loadSave() {
+            const saved = localStorage.getItem('neon_fighter_save_v2');
+            if (saved) {
+                try {
+                    playerStats = JSON.parse(saved);
+                } catch(e) {
+                    console.log("讀取存檔失敗，重設存檔。");
+                }
+            }
+            updateShopUI();
+        }
+
+        // 儲存存檔
+        function saveGame() {
+            localStorage.setItem('neon_fighter_save_v2', JSON.stringify(playerStats));
+        }
+
+        // 自適應畫布尺寸 - 高解析度 (Retina 螢幕強化)
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            // 使用更大倍率的像素，使 Canvas 繪製出的向量線條細緻無鋸齒
+            const scaleFactor = Math.max(window.devicePixelRatio, 2); 
+            canvas.width = rect.width * scaleFactor;
+            canvas.height = rect.height * scaleFactor;
+            ctx.scale(scaleFactor, scaleFactor);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', resizeCanvas);
+        resizeCanvas();
+
+        // --- 2. 升級與商店邏輯 ---
+        const UPGRADE_CONFIGS = {
+            fireRate: { name: '雷射射速', baseCost: 50, costMult: 1.5, maxLvl: 5 },
+            damage: { name: '主砲威力', baseCost: 60, costMult: 1.6, maxLvl: 5 },
+            shield: { name: '防護力場', baseCost: 80, costMult: 1.8, maxLvl: 5 },
+            maxHp: { name: '結構強化', baseCost: 40, costMult: 1.4, maxLvl: 5 }
+        };
+
+        function getUpgradeCost(key, currentLvl) {
+            if (currentLvl >= UPGRADE_CONFIGS[key].maxLvl) return Infinity;
+            return Math.round(UPGRADE_CONFIGS[key].baseCost * Math.pow(UPGRADE_CONFIGS[key].costMult, currentLvl));
+        }
+
+        function updateShopUI() {
+            shopCrystalCount.innerText = playerStats.totalCrystals;
+            
+            for (const key in UPGRADE_CONFIGS) {
+                const currentLvl = playerStats.upgrades[key];
+                const maxLvl = UPGRADE_CONFIGS[key].maxLvl;
+                
+                const lvlText = document.getElementById(`upg_${key}_lvl`);
+                const costText = document.getElementById(`cost_${key}`);
+                const btn = document.getElementById(`btn_upg_${key}`);
+
+                if (lvlText) lvlText.innerText = `LV.${currentLvl}`;
+
+                if (currentLvl >= maxLvl) {
+                    if (costText) costText.innerText = 'MAX已滿級';
+                    if (btn) btn.disabled = true;
+                } else {
+                    const cost = getUpgradeCost(key, currentLvl);
+                    if (costText) costText.innerText = `★ ${cost}`;
+                }
+            }
+        }
+
+        function buyUpgrade(key) {
+            const currentLvl = playerStats.upgrades[key];
+            const cost = getUpgradeCost(key, currentLvl);
+
+            if (playerStats.totalCrystals >= cost && currentLvl < UPGRADE_CONFIGS[key].maxLvl) {
+                playerStats.totalCrystals -= cost;
+                playerStats.upgrades[key]++;
+                saveGame();
+                updateShopUI();
+            } else {
+                // 餘額不足，晃動商店餘額
+                const indicator = document.getElementById('shopCrystalCount').parentElement;
+                indicator.classList.add('animate-bounce');
+                setTimeout(() => indicator.classList.remove('animate-bounce'), 1000);
+            }
+        }
+
+        // 新增：高畫質動態飄浮霓虹文字 (Damage/Score numbers on canvas)
+        class FloatingText {
+            constructor(x, y, text, color) {
+                this.x = x;
+                this.y = y;
+                this.text = text;
+                this.color = color;
+                this.alpha = 1.0;
+                this.vy = -1.5 - Math.random() * 1.5;
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.scale = 1.0;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= 0.02;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                ctx.font = '900 13px "Orbitron", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.restore();
+            }
+        }
+
+        // --- 3. 遊戲核心物件定義 (Class) ---
+
+        // A. 玩家戰機
+        class Player {
+            constructor(w, h) {
+                this.w = 32;
+                this.h = 32;
+                this.x = w / 2;
+                this.y = h - 100;
+                this.targetX = this.x;
+                this.targetY = this.y;
+                
+                // 根據升級決定數值
+                const hpLvl = playerStats.upgrades.maxHp;
+                this.maxHp = 60 + (hpLvl * 40); // LV.1: 100 HP, LV.5: 260 HP
+                this.hp = this.maxHp;
+
+                // 護盾機制
+                const shieldLvl = playerStats.upgrades.shield;
+                this.maxShield = shieldLvl * 30; // 每級30點盾
+                this.shield = this.maxShield;
+
+                // 顯示/隱藏 頂部護盾 UI
+                if (this.maxShield > 0) {
+                    hudShieldContainer.classList.remove('opacity-0');
+                } else {
+                    hudShieldContainer.classList.add('opacity-0');
+                }
+
+                // 射擊冷卻
+                const rateLvl = playerStats.upgrades.fireRate;
+                this.shootCooldownMax = Math.max(6, 22 - (rateLvl * 3)); // 幀數間隔，極限LV.5射速極快
+                this.shootCooldown = 0;
+
+                // 主砲威力
+                const dmgLvl = playerStats.upgrades.damage;
+                this.bulletDmg = 10 + (dmgLvl * 5); // LV.1: 15, LV.5: 35
+
+                this.speed = 10;
+                this.size = 18; // 精確的碰撞半徑
+            }
+
+            update() {
+                // 平滑移向目標 (滑鼠/觸控點)
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                this.x += dx * 0.25;
+                this.y += dy * 0.25;
+
+                // 邊界限制
+                const pad = 20;
+                const cw = canvas.width / window.devicePixelRatio;
+                const ch = canvas.height / window.devicePixelRatio;
+                if (this.x < pad) this.x = pad;
+                if (this.x > cw - pad) this.x = cw - pad;
+                if (this.y < pad) this.y = pad;
+                if (this.y > ch - pad) this.y = ch - pad;
+
+                // 冷卻與自動/手動射擊
+                if (this.shootCooldown > 0) this.shootCooldown--;
+                
+                if (this.shootCooldown === 0) {
+                    if (isManualShoot) {
+                        if (isPressingShoot) {
+                            this.shoot();
+                            this.shootCooldown = this.shootCooldownMax;
+                        }
+                    } else {
+                        // 自動發射
+                        this.shoot();
+                        this.shootCooldown = this.shootCooldownMax;
+                    }
+                }
+            }
+
+            shoot() {
+                const dmgLvl = playerStats.upgrades.damage;
+                // 當主砲升級至特定等級，解鎖散射雷射 (高畫質霓虹光雷射)
+                if (dmgLvl >= 4) {
+                    // 三重散射
+                    bullets.push(new Bullet(this.x, this.y - 12, 0, -14, this.bulletDmg, '#00f0ff'));
+                    bullets.push(new Bullet(this.x, this.y - 10, -3.5, -13, this.bulletDmg * 0.8, '#00f0ff'));
+                    bullets.push(new Bullet(this.x, this.y - 10, 3.5, -13, this.bulletDmg * 0.8, '#00f0ff'));
+                } else if (dmgLvl >= 2) {
+                    // 雙重雷射
+                    bullets.push(new Bullet(this.x - 8, this.y - 12, 0, -14, this.bulletDmg, '#00f0ff'));
+                    bullets.push(new Bullet(this.x + 8, this.y - 12, 0, -14, this.bulletDmg, '#00f0ff'));
+                } else {
+                    // 單發雷射
+                    bullets.push(new Bullet(this.x, this.y - 12, 0, -14, this.bulletDmg, '#00f0ff'));
+                }
+            }
+
+            takeDamage(amount) {
+                // 優先扣除防護罩
+                if (this.shield > 0) {
+                    this.shield -= amount;
+                    if (this.shield < 0) {
+                        this.hp += this.shield; // 超出部分扣HP
+                        this.shield = 0;
+                    }
+                } else {
+                    this.hp -= amount;
+                    // 受擊時紅屏一閃
+                    damageFlash.classList.add('opacity-100');
+                    setTimeout(() => damageFlash.classList.remove('opacity-100'), 100);
+                }
+
+                // 畫面震動效果
+                screenShake = 12;
+
+                // 扣血受傷粒子
+                createParticles(this.x, this.y, '#ff007f', 18);
+
+                if (this.hp <= 0) {
+                    this.hp = 0;
+                    triggerGameOver();
+                }
+                updateHUD();
+            }
+
+            draw() {
+                ctx.save();
+                
+                // 繪製極致科技感戰機
+                ctx.shadowBlur = 18;
+                ctx.shadowColor = '#00f0ff';
+                ctx.strokeStyle = '#00f0ff';
+                ctx.lineWidth = 3;
+                ctx.fillStyle = 'rgba(0, 240, 255, 0.2)';
+
+                // 精細三角戰機形狀
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y - 22); // 機頭量子天線
+                ctx.lineTo(this.x - 18, this.y + 14); // 左機翼邊角
+                ctx.lineTo(this.x - 8, this.y + 8); // 左引擎結合
+                ctx.lineTo(this.x + 8, this.y + 8); // 右引擎結合
+                ctx.lineTo(this.x + 18, this.y + 14); // 右機翼邊角
+                ctx.closePath();
+                ctx.stroke();
+                ctx.fill();
+
+                // 光量子機翼雙色邊飾
+                ctx.shadowBlur = 5;
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(this.x - 12, this.y + 4);
+                ctx.lineTo(this.x - 18, this.y + 13);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(this.x + 12, this.y + 4);
+                ctx.lineTo(this.x + 18, this.y + 13);
+                ctx.stroke();
+
+                // 引擎等離子火焰特效 (動態噴射)
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#ff5500';
+                ctx.fillStyle = '#ff5500';
+                ctx.beginPath();
+                ctx.moveTo(this.x - 6, this.y + 9);
+                ctx.lineTo(this.x, this.y + 16 + Math.random() * 12);
+                ctx.lineTo(this.x + 6, this.y + 9);
+                ctx.closePath();
+                ctx.fill();
+
+                // 繪製半透明動態力場護盾 (立體幾何紋理)
+                if (this.shield > 0) {
+                    const ratio = this.shield / this.maxShield;
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = '#10b981';
+                    ctx.strokeStyle = `rgba(16, 185, 129, ${0.4 + ratio * 0.5})`;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 30, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // 加一點力場幾何蜂巢網狀
+                    ctx.fillStyle = `rgba(16, 185, 129, ${0.03 + ratio * 0.05})`;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, 29, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // B. 彈藥
+        class Bullet {
+            constructor(x, y, vx, vy, dmg, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.dmg = dmg;
+                this.color = color;
+                this.radius = 3.5;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = '#ffffff'; // 高溫雷射核心
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 1.5;
+                
+                // 帶有外光暈的圓彈
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        // C. 敵人
+        class Enemy {
+            constructor(type, customX = null) {
+                const cw = canvas.width / window.devicePixelRatio;
+                this.type = type; // 'scout', 'kamikaze', 'tank', 'boss'
+                this.x = customX !== null ? customX : Math.random() * (cw - 50) + 25;
+                this.y = -35;
+                
+                // 不同種類敵人的屬性
+                switch(type) {
+                    case 'kamikaze': // 自爆疾風
+                        this.maxHp = 10;
+                        this.hp = this.maxHp;
+                        this.vy = 4.2 + Math.random() * 2.8;
+                        this.vx = (Math.random() - 0.5) * 1.8;
+                        this.scoreVal = 15;
+                        this.color = '#ff9f00';
+                        this.size = 14;
+                        break;
+                    case 'tank': // 重裝護衛
+                        this.maxHp = 60;
+                        this.hp = this.maxHp;
+                        this.vy = 1.0 + Math.random() * 0.4;
+                        this.vx = (Math.random() - 0.5) * 0.4;
+                        this.scoreVal = 40;
+                        this.color = '#bf55ec';
+                        this.size = 24;
+                        break;
+                    case 'boss': // 領主級 Boss
+                        this.maxHp = 300 + Math.floor(score * 0.35); // Boss 血量隨分數大幅成長
+                        this.hp = this.maxHp;
+                        this.vy = 0.7;
+                        this.vx = 1.4;
+                        this.scoreVal = 200;
+                        this.color = '#ff003c';
+                        this.size = 48;
+                        this.shootCooldown = 60;
+                        break;
+                    case 'scout': // 普通斥候
+                    default:
+                        this.maxHp = 20;
+                        this.hp = this.maxHp;
+                        this.vy = 2.2 + Math.random() * 1.5;
+                        this.vx = (Math.random() - 0.5) * 1.2;
+                        this.scoreVal = 10;
+                        this.color = '#ff007f';
+                        this.size = 16;
+                        break;
+                }
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // 邊界限制
+                const cw = canvas.width / window.devicePixelRatio;
+                if (this.type === 'boss') {
+                    if (this.y > 110) {
+                        this.vy = 0; // 停在上方區域
+                    }
+                    if (this.x < this.size || this.x > cw - this.size) {
+                        this.vx *= -1;
+                    }
+
+                    // Boss 多重圓弧彈幕
+                    this.shootCooldown--;
+                    if (this.shootCooldown <= 0) {
+                        this.bossShoot();
+                        this.shootCooldown = 65 + Math.random() * 35; // 高難度冷卻
+                    }
+                } else {
+                    if (this.x < this.size || this.x > cw - this.size) {
+                        this.vx *= -1;
+                    }
+                }
+            }
+
+            bossShoot() {
+                // Boss 向下方發射散射量子彈幕
+                const count = 7; // 由5增加為7發，更高密度的挑戰！
+                const angleSpread = Math.PI / 3; // 60度擴散角
+                const baseAngle = Math.PI / 2; // 正下方
+
+                for (let i = 0; i < count; i++) {
+                    const angle = baseAngle - angleSpread / 2 + (angleSpread / (count - 1)) * i;
+                    const speed = 4.5;
+                    const bvx = Math.cos(angle) * speed;
+                    const bvy = Math.sin(angle) * speed;
+                    enemyBullets.push(new Bullet(this.x, this.y + 24, bvx, bvy, 15, '#ff003c'));
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 14;
+                ctx.shadowColor = this.color;
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2.5;
+                ctx.fillStyle = 'rgba(15, 5, 25, 0.65)';
+
+                if (this.type === 'boss') {
+                    // 量子領主 - 多角晶格設計
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y + 35); 
+                    ctx.lineTo(this.x - 40, this.y + 5); 
+                    ctx.lineTo(this.x - 30, this.y - 25); 
+                    ctx.lineTo(this.x, this.y - 12); 
+                    ctx.lineTo(this.x + 30, this.y - 25); 
+                    ctx.lineTo(this.x + 40, this.y + 5); 
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.fill();
+
+                    // Boss 核心重力圈
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y + 2, 9, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 精美 Boss 血量條 (浮在機體上方)
+                    const barW = 90;
+                    ctx.shadowBlur = 0; // 關閉血條發光避免干擾
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+                    ctx.fillRect(this.x - barW/2, this.y - 42, barW, 5);
+                    ctx.fillStyle = '#ff003c';
+                    ctx.fillRect(this.x - barW/2, this.y - 42, barW * (this.hp / this.maxHp), 5);
+
+                } else if (this.type === 'tank') {
+                    // 六邊形堡壘設計
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y - 16);
+                    ctx.lineTo(this.x - 20, this.y - 6);
+                    ctx.lineTo(this.x - 20, this.y + 11);
+                    ctx.lineTo(this.x, this.y + 19);
+                    ctx.lineTo(this.x + 20, this.y + 11);
+                    ctx.lineTo(this.x + 20, this.y - 6);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.fill();
+
+                    // 加固護甲裝飾
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(this.x - 6, this.y - 6, 12, 12);
+                } else if (this.type === 'kamikaze') {
+                    // 尖頭式超高速箭頭
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y + 14);
+                    ctx.lineTo(this.x - 12, this.y - 12);
+                    ctx.lineTo(this.x, this.y - 5);
+                    ctx.lineTo(this.x + 12, this.y - 12);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.fill();
+                } else {
+                    // 經典菱形 scout
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y - 15);
+                    ctx.lineTo(this.x - 15, this.y);
+                    ctx.lineTo(this.x, this.y + 15);
+                    ctx.lineTo(this.x + 15, this.y);
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        // D. 霓虹碎片 (黃金水晶)
+        class Crystal {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.size = 7;
+                this.vy = 1.3;
+                this.angle = Math.random() * Math.PI;
+                this.rotSpeed = 0.04;
+            }
+
+            update(playerX, playerY) {
+                // 強磁吸引力：距離越近吸引力越大
+                const dx = playerX - this.x;
+                const dy = playerY - this.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < 125) {
+                    const pullSpeed = Math.min(10, 1.5 + (125 - dist) * 0.08);
+                    this.x += (dx / dist) * pullSpeed;
+                    this.y += (dy / dist) * pullSpeed;
+                } else {
+                    this.y += this.vy;
+                }
+                this.angle += this.rotSpeed;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#eab308';
+                ctx.strokeStyle = '#eab308';
+                ctx.fillStyle = 'rgba(234, 179, 8, 0.45)';
+                ctx.lineWidth = 1.8;
+
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // 立體鑽石幾何
+                ctx.beginPath();
+                ctx.moveTo(0, -this.size);
+                ctx.lineTo(this.size * 0.7, 0);
+                ctx.lineTo(0, this.size);
+                ctx.lineTo(-this.size * 0.7, 0);
+                ctx.closePath();
+                ctx.stroke();
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // E. 爆炸發光粒子
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 3.5 + 1;
+                const speed = Math.random() * 5.2 + 1;
+                const angle = Math.random() * Math.PI * 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.035 + 0.015;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.shadowBlur = 6;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // F. 星空視差背景 (Parallax layers)
+        class Star {
+            constructor(layer) {
+                const cw = canvas.width / window.devicePixelRatio;
+                const ch = canvas.height / window.devicePixelRatio;
+                this.x = Math.random() * cw;
+                this.y = Math.random() * ch;
+                this.layer = layer; // 0: 遠, 1: 中, 2: 近
+
+                // 三種視差速度與尺寸
+                if (layer === 0) {
+                    this.size = 0.6;
+                    this.speed = 0.3;
+                    this.color = 'rgba(255, 255, 255, 0.35)';
+                } else if (layer === 1) {
+                    this.size = 1.1;
+                    this.speed = 0.65;
+                    this.color = 'rgba(0, 240, 255, 0.5)';
+                } else {
+                    this.size = 1.7;
+                    this.speed = 1.3;
+                    this.color = 'rgba(255, 0, 127, 0.65)';
+                }
+            }
+
+            update() {
+                this.y += this.speed;
+                const ch = canvas.height / window.devicePixelRatio;
+                if (this.y > ch) {
+                    this.y = 0;
+                    const cw = canvas.width / window.devicePixelRatio;
+                    this.x = Math.random() * cw;
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+            }
+        }
+
+        // --- 4. 遊戲核心容器與管理 ---
+        let player = null;
+        let bullets = [];
+        let enemies = [];
+        let enemyBullets = [];
+        let crystals = [];
+        let particles = [];
+        let stars = [];
+        let floatingTexts = []; // 新增：飄浮字體容器
+        let screenShake = 0;
+
+        // 初始化三層視差星空
+        for (let i = 0; i < 40; i++) stars.push(new Star(0)); // 遠景 (慢，白)
+        for (let i = 0; i < 20; i++) stars.push(new Star(1)); // 中景 (中，藍)
+        for (let i = 0; i < 10; i++) stars.push(new Star(2)); // 近景 (快，粉)
+
+        // 產生爆裂粒子
+        function createParticles(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // 定時生成敵人計時器
+        let enemySpawnTimer = 0;
+        let bossActive = false;
+
+        function spawnManager() {
+            if (bossActive) return;
+
+            enemySpawnTimer++;
+            // 速度隨分數等比提高，增加後期激烈度
+            const spawnInterval = Math.max(20, 55 - Math.floor(score / 95));
+
+            if (enemySpawnTimer >= spawnInterval) {
+                enemySpawnTimer = 0;
+
+                const rand = Math.random() * 100;
+                let type = 'scout';
+                if (rand > 82) type = 'tank';
+                else if (rand > 58) type = 'kamikaze';
+
+                enemies.push(new Enemy(type));
+
+                // 達到特定整數分數時生成 BOSS (且當前場上沒 BOSS)
+                if (score > 0 && score % 500 < 50 && enemies.filter(e => e.type === 'boss').length === 0) {
+                    enemies.push(new Enemy('boss'));
+                    bossActive = true;
+                    floatingTexts.push(new FloatingText(canvas.width/window.devicePixelRatio/2, 180, '⚠️ BOSS APPROACHING ⚠️', '#ff003c'));
+                }
+            }
+        }
+
+        // 更新 HUD 界面
+        function updateHUD() {
+            if (!player) return;
+            hpText.innerText = `${Math.round(player.hp)}/${player.maxHp}`;
+            hpBar.style.width = `${(player.hp / player.maxHp) * 100}%`;
+            
+            if (player.maxShield > 0) {
+                shieldText.innerText = `${Math.round(player.shield)}/${player.maxShield}`;
+                shieldBar.style.width = `${(player.shield / player.maxShield) * 100}%`;
+            }
+            scoreVal.innerText = score;
+            crystalVal.innerText = crystalsCollectedThisRun;
+        }
+
+        // 檢查碰撞與激發效果
+        function checkCollisions() {
+            if (!player) return;
+
+            // 1. 玩家子彈擊中敵軍
+            for (let b = bullets.length - 1; b >= 0; b--) {
+                for (let e = enemies.length - 1; e >= 0; e--) {
+                    const bullet = bullets[b];
+                    const enemy = enemies[e];
+
+                    if (!bullet || !enemy) continue;
+
+                    const dx = bullet.x - enemy.x;
+                    const dy = bullet.y - enemy.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < enemy.size + bullet.radius) {
+                        bullets.splice(b, 1);
+                        enemy.hp -= bullet.dmg;
+
+                        createParticles(bullet.x, bullet.y, enemy.color, 4);
+
+                        if (enemy.hp <= 0) {
+                            enemies.splice(e, 1);
+                            score += enemy.scoreVal;
+
+                            // 浮動分數飄出
+                            floatingTexts.push(new FloatingText(enemy.x, enemy.y, `+${enemy.scoreVal}`, enemy.color));
+
+                            if (enemy.type === 'boss') {
+                                bossActive = false;
+                                createParticles(enemy.x, enemy.y, '#ff003c', 45);
+                                floatingTexts.push(new FloatingText(enemy.x, enemy.y - 20, 'BOSS ELIMINATED!', '#00f0ff'));
+                                for (let i = 0; i < 14; i++) {
+                                    crystals.push(new Crystal(enemy.x + (Math.random() - 0.5) * 45, enemy.y + (Math.random() - 0.5) * 45));
+                                }
+                            } else {
+                                createParticles(enemy.x, enemy.y, enemy.color, 14);
+                                if (Math.random() > 0.35) {
+                                    crystals.push(new Crystal(enemy.x, enemy.y));
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // 2. 敵機與玩家相撞
+            for (let e = enemies.length - 1; e >= 0; e--) {
+                const enemy = enemies[e];
+                if (!enemy) continue;
+
+                const dx = enemy.x - player.x;
+                const dy = enemy.y - player.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < enemy.size + player.size) {
+                    enemies.splice(e, 1);
+                    if (enemy.type === 'boss') {
+                        player.takeDamage(50);
+                    } else {
+                        player.takeDamage(enemy.maxHp * 0.7); 
+                    }
+                }
+            }
+
+            // 3. 敵方彈幕擊中玩家
+            for (let b = enemyBullets.length - 1; b >= 0; b--) {
+                const eb = enemyBullets[b];
+                const dx = eb.x - player.x;
+                const dy = eb.y - player.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < eb.radius + player.size) {
+                    enemyBullets.splice(b, 1);
+                    player.takeDamage(eb.dmg);
+                }
+            }
+
+            // 4. 收集水晶碎片
+            for (let c = crystals.length - 1; c >= 0; c--) {
+                const crystal = crystals[c];
+                const dx = crystal.x - player.x;
+                const dy = crystal.y - player.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < player.size + crystal.size) {
+                    crystals.splice(c, 1);
+                    crystalsCollectedThisRun++;
+                    createParticles(crystal.x, crystal.y, '#eab308', 7);
+                }
+            }
+        }
+
+        // --- 5. 遊戲主循環 ---
+        function gameLoop() {
+            if (!isPlaying || isPaused) return;
+
+            const cw = canvas.width / window.devicePixelRatio;
+            const ch = canvas.height / window.devicePixelRatio;
+
+            // 1. 清空畫布並繪製霓虹波動星雲 (極高畫質細節)
+            ctx.fillStyle = '#030012';
+            ctx.fillRect(0, 0, cw, ch);
+
+            // 動態背景霓虹亮點漸變
+            nebulaTime += 0.005;
+            const glowX = cw / 2 + Math.sin(nebulaTime) * 60;
+            const glowY = ch / 3 + Math.cos(nebulaTime * 0.7) * 80;
+            const gradient = ctx.createRadialGradient(glowX, glowY, 10, cw / 2, ch / 2, Math.max(cw, ch));
+            gradient.addColorStop(0, 'rgba(12, 10, 36, 0.85)');
+            gradient.addColorStop(0.5, 'rgba(3, 0, 20, 0.95)');
+            gradient.addColorStop(1, '#02000b');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, cw, ch);
+
+            // 畫面震動防抖處理
+            ctx.save();
+            if (screenShake > 0) {
+                const dx = (Math.random() - 0.5) * screenShake;
+                const dy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(dx, dy);
+                screenShake *= 0.88; 
+                if (screenShake < 0.2) screenShake = 0;
+            }
+
+            // 2. 視差星空
+            for (let star of stars) {
+                star.update();
+                star.draw();
+            }
+
+            // 3. 生成管理器
+            spawnManager();
+
+            // 4. 玩家戰機
+            if (player) {
+                player.update();
+                player.draw();
+            }
+
+            // 5. 玩家子彈
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.update();
+                b.draw();
+                if (b.y < -15) bullets.splice(i, 1);
+            }
+
+            // 6. 敵人
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                enemy.update();
+                enemy.draw();
+                // 漏掉飛出下界扣玩家血量 (罰分機制，不扣 Boss)
+                if (enemy.y > ch + 40) {
+                    enemies.splice(i, 1);
+                    if (enemy.type !== 'boss') {
+                        player.takeDamage(5); 
+                        floatingTexts.push(new FloatingText(enemy.x, ch - 20, 'MISS -5 HP', '#ff003c'));
+                    }
+                }
+            }
+
+            // 7. 敵方彈幕
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                const eb = enemyBullets[i];
+                eb.update();
+                eb.draw();
+                if (eb.y > ch + 15) enemyBullets.splice(i, 1);
+            }
+
+            // 8. 水晶碎片
+            for (let i = crystals.length - 1; i >= 0; i--) {
+                const cry = crystals[i];
+                cry.update(player.x, player.y);
+                cry.draw();
+                if (cry.y > ch + 15) crystals.splice(i, 1);
+            }
+
+            // 9. 爆炸粒子
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.update();
+                p.draw();
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // 10. 飄浮文本 (Damage/Status popups)
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.update();
+                ft.draw();
+                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // 11. 碰撞檢測
+            checkCollisions();
+
+            // 12. 更新 HUD
+            updateHUD();
+
+            ctx.restore();
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        // --- 6. 遊戲控制與事件綁定 ---
+
+        // 偵測滑鼠/觸控位置
+        function handlePointerMove(e) {
+            if (!isPlaying || isPaused || !player) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+
+            if (e.touches && e.touches[0]) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            player.targetX = clientX - rect.left;
+            player.targetY = clientY - rect.top;
+        }
+
+        canvas.addEventListener('mousemove', handlePointerMove);
+        canvas.addEventListener('touchmove', handlePointerMove, { passive: true });
+
+        // 鍵盤移動與射擊操作支援
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            
+            // 按下 P 鍵 暫停/繼續
+            if (e.code === 'KeyP') {
+                togglePause();
+            }
+
+            // 如果是手動射擊，按住 Space 鍵射擊
+            if (isManualShoot && e.code === 'Space') {
+                isPressingShoot = true;
+                e.preventDefault(); // 阻止頁面下滾
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+            
+            if (isManualShoot && e.code === 'Space') {
+                isPressingShoot = false;
+            }
+        });
+
+        // 電腦端鍵盤方向鍵/WASD 平移邏輯
+        function handleKeyboardInput() {
+            if (!player) return;
+            const speed = 7;
+            if (keys['ArrowUp'] || keys['KeyW']) player.targetY -= speed;
+            if (keys['ArrowDown'] || keys['KeyS']) player.targetY += speed;
+            if (keys['ArrowLeft'] || keys['KeyA']) player.targetX -= speed;
+            if (keys['ArrowRight'] || keys['KeyD']) player.targetX += speed;
+        }
+
+        // 修改主循環加入鍵盤平移
+        const originalGameLoop = gameLoop;
+        gameLoop = function() {
+            handleKeyboardInput();
+            originalGameLoop();
+        };
+
+        // 手動模式滑鼠按住發射
+        canvas.addEventListener('mousedown', (e) => {
+            if (isPlaying && !isPaused && isManualShoot) {
+                isPressingShoot = true;
+            }
+        });
+        window.addEventListener('mouseup', () => {
+            isPressingShoot = false;
+        });
+
+        // 觸控螢幕手動 FIRE 發射鍵事件 (完美支援移動端長按)
+        mobileShootBtn.addEventListener('touchstart', (e) => {
+            isPressingShoot = true;
+            e.stopPropagation();
+            e.preventDefault();
+        }, { passive: false });
+
+        mobileShootBtn.addEventListener('touchend', (e) => {
+            isPressingShoot = false;
+            e.stopPropagation();
+            e.preventDefault();
+        }, { passive: false });
+
+        // 暫停與繼續機制
+        function togglePause() {
+            if (!isPlaying) return;
+            isPaused = !isPaused;
+            if (isPaused) {
+                pauseOverlay.classList.remove('opacity-0', 'pointer-events-none');
+                cancelAnimationFrame(animationFrameId);
+            } else {
+                pauseOverlay.classList.add('opacity-0', 'pointer-events-none');
+                gameLoop();
+            }
+        }
+
+        // --- 7. UI 事件導向與射擊切換控制 ---
+
+        // 射擊模式選擇按鈕切換
+        modeAutoBtn.addEventListener('click', () => {
+            isManualShoot = false;
+            modeAutoBtn.className = "px-3 py-1 text-xs font-black rounded-md transition-all bg-cyan-500 text-black";
+            modeManualBtn.className = "px-3 py-1 text-xs font-black rounded-md transition-all text-slate-400";
+        });
+
+        modeManualBtn.addEventListener('click', () => {
+            isManualShoot = true;
+            modeManualBtn.className = "px-3 py-1 text-xs font-black rounded-md transition-all bg-pink-500 text-white shadow-[0_0_10px_rgba(236,72,153,0.5)]";
+            modeAutoBtn.className = "px-3 py-1 text-xs font-black rounded-md transition-all text-slate-400";
+        });
+
+        function initGame() {
+            bullets = [];
+            enemies = [];
+            enemyBullets = [];
+            crystals = [];
+            particles = [];
+            floatingTexts = [];
+            bossActive = false;
+            enemySpawnTimer = 0;
+            score = 0;
+            crystalsCollectedThisRun = 0;
+
+            const cw = canvas.width / window.devicePixelRatio;
+            const ch = canvas.height / window.devicePixelRatio;
+            
+            player = new Player(cw, ch);
+
+            // 控制手動發射鍵的顯示
+            if (isManualShoot) {
+                shootBtnContainer.classList.remove('hidden');
+                setTimeout(() => shootBtnContainer.classList.add('opacity-100', 'scale-100'), 50);
+            } else {
+                shootBtnContainer.classList.add('hidden');
+                shootBtnContainer.classList.remove('opacity-100', 'scale-100');
+            }
+
+            updateHUD();
+        }
+
+        function startGame() {
+            initGame();
+            
+            startMenu.classList.add('opacity-0', 'pointer-events-none');
+            gameOverMenu.classList.add('opacity-0', 'pointer-events-none');
+            hud.classList.remove('opacity-0');
+
+            isPlaying = true;
+            isPaused = false;
+
+            gameLoop();
+        }
+
+        function triggerGameOver() {
+            isPlaying = false;
+            isPressingShoot = false;
+            cancelAnimationFrame(animationFrameId);
+
+            playerStats.totalCrystals += crystalsCollectedThisRun;
+            saveGame();
+
+            finalScore.innerText = score;
+            earnedCrystals.innerText = `+${crystalsCollectedThisRun}`;
+            totalCrystals.innerText = playerStats.totalCrystals;
+
+            // 隱藏戰鬥虛擬按鍵
+            shootBtnContainer.classList.remove('opacity-100', 'scale-100');
+            setTimeout(() => shootBtnContainer.classList.add('hidden'), 300);
+
+            gameOverMenu.classList.remove('opacity-0', 'pointer-events-none');
+            gameOverMenu.classList.add('scale-100');
+            hud.classList.add('opacity-0');
+        }
+
+        // UI 互動按鈕綁定
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        resumeBtn.addEventListener('click', togglePause);
+        pauseIconBtn.addEventListener('click', togglePause);
+
+        // 戰機整備室
+        openShopBtn.addEventListener('click', () => {
+            updateShopUI();
+            shopMenu.classList.remove('translate-y-full', 'opacity-0');
+        });
+
+        closeShopBtn.addEventListener('click', () => {
+            shopMenu.classList.add('translate-y-full', 'opacity-0');
+            updateShopUI();
+        });
+
+        shopFromOverBtn.addEventListener('click', () => {
+            gameOverMenu.classList.add('opacity-0', 'pointer-events-none');
+            updateShopUI();
+            shopMenu.classList.remove('translate-y-full', 'opacity-0');
+        });
+
+        // 說明指南指南
+        openGuideBtn.addEventListener('click', () => {
+            guideMenu.classList.remove('translate-y-full', 'opacity-0', 'pointer-events-none');
+        });
+
+        closeGuideBtn.addEventListener('click', () => {
+            guideMenu.classList.add('translate-y-full', 'opacity-0', 'pointer-events-none');
+        });
+
+        guideBackBtn.addEventListener('click', () => {
+            guideMenu.classList.add('translate-y-full', 'opacity-0', 'pointer-events-none');
+        });
+
+        // 載入初始存檔
+        loadSave();
+    </script>
+</body>
+</html>
